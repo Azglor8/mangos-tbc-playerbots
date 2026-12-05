@@ -1,0 +1,46 @@
+
+#include "playerbot/playerbot.h"
+#include "AoeHealValues.h"
+#include "playerbot/PlayerbotAIConfig.h"
+#include "playerbot/ServerFacade.h"
+
+using namespace ai;
+
+uint8 AoeHealValue::Calculate()
+{
+    Group* group = bot->GetGroup();
+    if (!group)
+    	return 0;
+
+    float range = 0;
+    if (qualifier == "low")
+    	range = sPlayerbotAIConfig.lowHealth;
+    else if (qualifier == "medium")
+    	range = sPlayerbotAIConfig.mediumHealth;
+    else if (qualifier == "critical")
+    	range = sPlayerbotAIConfig.criticalHealth;
+
+    uint8 count = 0;
+	Group::MemberSlotList const& groupSlot = group->GetMemberSlots();
+	for (Group::member_citerator itr = groupSlot.begin(); itr != groupSlot.end(); itr++)
+	{
+		Player *player = sObjectMgr.GetPlayer(itr->guid);
+        if (!player || !player->IsInWorld() || player->GetMap() != bot->GetMap() || !sServerFacade.IsAlive(player) ||
+            sServerFacade.GetDistance2d(bot, player) > (bot->getClass() == CLASS_SHAMAN ? 40.0f : 30.0f))
+			continue;
+
+        bool partyOnly = bot->getClass() == CLASS_PRIEST;
+#ifdef MANGOSBOT_ONE
+        partyOnly = partyOnly || bot->getClass() == CLASS_DRUID;
+#endif
+        if (partyOnly && (!bot->IsInGroup(player, true) || !bot->IsWithinLOSInMap(player)))
+            continue;
+
+	    float percent = player->GetHealthPercent();
+	    if (percent <= range)
+	    	count++;
+	}
+
+	return count;
+}
+
